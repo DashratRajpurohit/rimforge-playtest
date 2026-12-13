@@ -38,7 +38,9 @@ function readProgress(d) {
   for (const p of [...state.bag,...state.reserve]) if (p) state.bestTiers[p.f] = Math.max(state.bestTiers[p.f],p.t);
   if (!listOf(state.runDrops,p => pieceOK(p) && whole(p.count))) state.runDrops = [];
   if (!whole(state.firstClearedStage)) delete state.firstClearedStage;
-  if (!['board','fight','tally','victory','loss'].includes(state.phase)) state.phase = 'fight';
+  if (!['board','fight','tally','victory','loss','gift'].includes(state.phase)) state.phase = 'fight';
+  if(state.phase==='gift'&&(!(state.stage>1&&(state.stage-1)%10===0)||!validCheckpoint(state.run,state.stage)))state.phase='fight';
+  for(const key of ['bestChain','runChain'])if(!whole(state[key]))state[key]=0;
   if (state.phase === 'victory' && !(listOf(state.reward?.items,pieceOK) && whole(state.reward.coins))) state.phase = 'board';
   if (!validCheckpoint(state.run,state.stage)) delete state.run;
   else for (const item of state.run.stuck) if (!Number.isFinite(item.time)) item.time = 0;

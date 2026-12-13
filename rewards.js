@@ -16,7 +16,7 @@ function renderRunTally(){
   }
   const first=s.firstClearedStage;
   const progress=first?(first===s.stage-1?'Stage '+first+' cleared':'Stages '+first+'–'+(s.stage-1)+' cleared'):'Run rewards banked';
-  panel.innerHTML='<div class="run-result"><h1>Quiver empty</h1><p>'+progress+'</p><div class="loot-pair">'+
+  panel.innerHTML='<div class="run-result"><h1>Quiver empty</h1><p>'+progress+'</p><p>Best streak this run · '+(s.runChain||0)+'  /  Record · '+(s.bestChain||0)+'</p><div class="loot-pair">'+
     tray('Run loot',icons,gearCount+' earned · '+stashStatus,0)+tray('Purse',Array(Math.min(s.volleyCoins||0,12)).fill('🪙'),(s.volleyCoins||0)+' coins',.06)+
     '</div><div class="actions">'+button('toBoard','Open arsenal','go')+
     (s.tickets&&amount?button('bonusRun','Double coins · 1 ticket'):

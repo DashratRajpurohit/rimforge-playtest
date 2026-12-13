@@ -1,11 +1,13 @@
 function readyPose(arena){
-  const feed=readySince<0?0:Math.max(0,1-(wheelTime-readySince)/.14);
-  return {x:feed*.46,y:arena.ready+feed*feed*(arena.floor-arena.ready),rot:feed*1.24};
+  const feed=readySince<0?0:Math.max(0,1-(wheelTime-readySince)/.122);
+  const lift=feed*feed*(3-2*feed);
+  return {x:lift*.5,y:arena.ready+lift*(arena.floor-arena.ready)-.09*Math.sin(feed*Math.PI),rot:lift*1.42};
 }
 function makeShot(p,arena){
   const start=readyPose(arena),blade=p.f==='blade';
-  const distance=start.y-1.39,duration=Math.max(.115,Math.min(.285,distance/(blade?7.9:11.2)));
-  return {p,start,duration,age:0,bend:blade?.135:.032,spin:blade?-.53:.065};
+  const distance=start.y-1.39;
+  const duration=(blade?.207:.155)*Math.min(1.23,Math.max(1,Math.sqrt(distance/1.65)));
+  return {p,start,duration,age:0,bend:blade?.21:.025,spin:blade?-1.14:.075,arc:true};
 }
 function flightPose(active,age=active.age){
   if(active.redirect){
@@ -16,14 +18,22 @@ function flightPose(active,age=active.age){
   const t=Math.min(1,age/active.duration), rest=1-t;
   // Constant downward acceleration in screen space. The launch velocity meets the rim on time.
   const fall=.5*gravity*active.duration**2;
+  if(active.arc){
+    const sweep=Math.min(1,t/.8), curve=Math.sin(Math.PI*sweep);
+    const gentle=typeof s!=='undefined'&&(s.gentle||reducedMotion.matches);
+    const tilt=active.spin*curve*curve*(gentle?.19:1);
+    return {x:active.start.x*rest**3+active.bend*curve*curve*(gentle?.25:1),
+      y:active.start.y+(1.39-active.start.y-fall)*t+fall*t*t,
+      rot:active.start.rot*rest**3+tilt};
+  }
   return {x:active.start.x*rest+4*active.bend*t*rest,
     y:active.start.y+(1.39-active.start.y-fall)*t+fall*t*t,
     rot:active.start.rot*rest*rest+active.spin*Math.sin(Math.PI*2*t)*rest};
 }
 function embeddedPose(item){
   const a=item.a+angle, age=Math.max(0,wheelTime-item.time);
-  const wobble=reducedMotion.matches?0:.09*Math.exp(-age*17)*Math.sin(age*52);
-  const reach=1.355+.085*Math.exp(-age*28);
+  const wobble=reducedMotion.matches||s.gentle?0:.175*Math.exp(-age*14)*Math.sin(age*58);
+  const reach=1.355+.085*Math.exp(-age*18)*Math.cos(age*37);
   return {x:Math.cos(a)*reach,y:Math.sin(a)*reach,rot:a-Math.PI/2+wobble};
 }
 function inWheelSpace(x,y,rot){
@@ -33,14 +43,15 @@ function tipAt(p){
   return {x:p.x+.49*Math.sin(p.rot),y:p.y-.49*Math.cos(p.rot)};
 }
 function sweptObstacle(start,end,prevTime){
-  for(const item of stuck){
+  // A shattered seal briefly opens the lane. The remaining metal guards still block it.
+  if(!shot.hot&&trait(shot.p)!=='Pierce'&&stunFactor(wheelTime)===1)for(const item of stuck){
     const c=Math.cos(item.a),sn=Math.sin(item.a),width=mode().block*(item.p.f==='arrow'?.59:.83);
     if(segmentDistance2(start.x,start.y,end.x,end.y,c, sn,1.83*c,1.83*sn)<width*width)return {a:item.a,kind:'handle'};
   }
   for(const guard of guards){
     const a=guardAngle(guard,(wheelTime+prevTime)/2);
     const ax=Math.cos(a-guard.half),ay=Math.sin(a-guard.half),bx=Math.cos(a+guard.half),by=Math.sin(a+guard.half);
-    if(segmentDistance2(start.x,start.y,end.x,end.y,ax,ay,bx,by)<.106**2)return {a,kind:'guard'};
+    if(segmentDistance2(start.x,start.y,end.x,end.y,ax,ay,bx,by)<.106**2)return {a,kind:'guard',guard};
   }
   return null;
 }
@@ -69,6 +80,9 @@ function stepShot(dt,previousAngle){
   const start=inWheelSpace(oldTip.x,oldTip.y,previousAngle),end=inWheelSpace(tip.x,tip.y,angle);
   const obstacle=sweptObstacle(start,end,wheelTime-dt);
   const skill=trait(shot.p);
+  if(obstacle?.guard?.seal){
+    shatterSeal(obstacle.guard);shot.stunned=true;impact(pose,tip,null);return;
+  }
   if(obstacle && skill==='Ricochet'){
     const from=Math.atan2(tip.y,tip.x)-angle,to=openRicochet(from);
     if(to!==null){
@@ -77,7 +91,7 @@ function stepShot(dt,previousAngle){
       emitChips(tip.x,tip.y,from+angle,'iron',4,1.3);effects('deflect');return;
     }
   }
-  if(obstacle && !(skill==='Pierce' && obstacle.kind==='handle')){
+  if(obstacle){
     impact(pose,tip,obstacle);return;
   }
   if(Math.hypot(tip.x,tip.y)<=.956 || shot.age>=shot.duration)impact(pose,tip,null);
@@ -111,14 +125,18 @@ function stepReturns(dt){
 }
 function drawFlight(active,x,y,r){
   const pose=flightPose(active);
-  if(!reducedMotion.matches){
+  if(!reducedMotion.matches&&!s.gentle){
     ctx.save();ctx.translate(x,y);ctx.scale(r,r);ctx.lineCap='round';
     const blade=active.p.f==='blade';
-    for(let i=0;i<4;i++){
-      const a=flightPose(active,Math.max(0,active.age-(i+1)*.009)),b=flightPose(active,Math.max(0,active.age-i*.009));
-      const edge=blade?.37:-.42;
-      ctx.strokeStyle=blade?'#ffda8d':'#a8f0f5';ctx.globalAlpha=(4-i)*.095;ctx.lineWidth=(4-i)*.014;
-      ctx.beginPath();ctx.moveTo(a.x+edge*Math.sin(a.rot),a.y-edge*Math.cos(a.rot));ctx.lineTo(b.x+edge*Math.sin(b.rot),b.y-edge*Math.cos(b.rot));ctx.stroke();
+    const edge=blade?.39:-.34, color=active.hot?'#ff982a':blade?'#ffefb3':'#89f5ff';
+    for(let i=0;i<9;i++){
+      const trailAt=k=>flightPose(active,Math.max(active.redirect?.at||0,active.age-k*.008));
+      const a=trailAt(i+1),b=trailAt(i);
+      const u=(9-i)/9;
+      for(const [width,stroke,opacity] of [[active.hot?.23:.115,color,.56],[.035,'#fffef2',.94]]){
+        ctx.globalAlpha=u*opacity;ctx.strokeStyle=stroke;ctx.lineWidth=u*width;
+        ctx.beginPath();ctx.moveTo(a.x+edge*Math.sin(a.rot),a.y-edge*Math.cos(a.rot));ctx.lineTo(b.x+edge*Math.sin(b.rot),b.y-edge*Math.cos(b.rot));ctx.stroke();
+      }
     }ctx.restore();
   }
   drawItem(active.p,x+r*pose.x,y+r*pose.y,r,pose.rot);

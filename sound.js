@@ -70,7 +70,15 @@ const effects = (() => {
     try {
       start();
       const arrow=family==='arrow';
-      if(event==='discovery'){
+      if(event==='guardian'){
+        for(const delay of [0,.18,.43]){
+          layer(false,154,48,.42,.27,delay);layer(true,800,170,.23,.18,delay);
+        }
+        ring(146.83,.85,.12,.42);ring(220,.74,.08,.44);
+      } else if(event==='charge'||event==='bounty'){
+        const notes=event==='charge'?[440,660,880]:[659,830,988,1318];
+        notes.forEach((hz,i)=>ring(hz,.22,.072,i*.048));
+      } else if(event==='discovery'){
         const root=arrow?392:294;
         layer(false,126,62,.22,.22);
         layer(true,2400,720,.14,.13);
@@ -89,6 +97,9 @@ const effects = (() => {
         ring(620+Math.random()*170,.082,.085);layer(true,1500,640,.045,.095);
       } else if (event==='throw') {
         const pitch=arrow?1.4:.83;
+        if(arrow)layer(false,370,109,.095,.092);
+        else layer(true,480,1220,.14,.16,.025,.037);
+        if(shot?.hot){layer(false,238,66,.21,.17);layer(true,820,3820,.18,.19)}
         layer(true,640*pitch,2300*pitch,.085,.33,0,.015);
         layer(true,1700*pitch,440*pitch,.088,.21,.036,.009);
         // Warm only this surface, after the launch cue has been scheduled.

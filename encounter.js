@@ -21,7 +21,7 @@ function resetEncounter(transition){
   traces=[];if(!transition || !popups)popups=[];buffered=false;beetleHit=false;
 }
 function beetleX(){return .98*Math.sin(wheelTime*1.55+.8)}
-function beetleActive(){return s.stage%3===1 && !beetleHit}
+function beetleActive(){return !bossAt(s.stage)&&s.stage%3===1 && !beetleHit}
 let popupSequence=0;
 function showNumber(text,color,dx=0,dy=.7,kind='note'){
   if(popups.length>=16)popups.shift();
@@ -30,12 +30,14 @@ function showNumber(text,color,dx=0,dy=.7,kind='note'){
 }
 function rimLoot(local){
   let extra=0;
+  const hadKey=rimKey!==null;
   if(rimKey!==null && angleGap(local,rimKey)<mode().coin){
     rimKey=null;earnedKeys++;effects('key');showNumber('+1 KEY','#ffe389',.65,.12);
   }
   if(!orb.used && angleGap(local,orb.angle)<mode().coin){
     orb.used=true;orb.nextAt=wheelTime+2.8;extra=orb.value;effects('orb');showNumber('+'+extra,'#ffa5ca',-.55,.25);
   }
+  if(extra||hadKey&&rimKey===null)scoreObjective(false,false,hadKey&&rimKey===null,extra>0);
   return extra;
 }
 function secondaryStrike(p,a,kind,delay,from){
@@ -66,8 +68,11 @@ function finishWheel(local){
   if(won)return;
   if(shot){returnWeapon(shot.p,flightPose(shot));shot=null}
   won=breakDuration+(!queue.length && !returns.length ? .18 : 0);lossDelay=0;buffered=false;
-  splitWheel(local,wheelVelocity(wheelTime)+dragVelocity);
-  lastBreak={age:0,boss:s.stage%5===0};effects('break',soundMaterial());hud();
+  const boss=!!bossAt(s.stage);
+  if(boss)won+=.42;
+  slowFor=boss?.135:.078;
+  splitWheel(local,driveSpeed(wheelTime)+dragVelocity);
+  lastBreak={age:0,boss};effects('break',soundMaterial());hud();
 }
 function drawAttachments(r){
   function marker(a){ctx.save();ctx.rotate(a);ctx.translate(r*.97,0);ctx.rotate(-a-angle)}
@@ -133,13 +138,17 @@ function doubleZone(local){
   return wheel().id==='timber' && [0,Math.PI].some(a=>angleGap(local,a)<.28);
 }
 function resolveDamage(amount,p,local,kind){
-  const before=hp,applied=Math.min(before,amount),dir=local+angle;
+  const before=hp,phase=bossAt(s.stage)?bossPhase():3;
+  const gate=Math.ceil(maxHP*(3-phase)/3);
+  const applied=Math.min(before-gate,amount),dir=local+angle;
   if(applied<=0)return;
+  const previousDrive=phase<3?driveSpeed(wheelTime)+dragVelocity:0;
   hp-=applied;recordFracture(local);
   const finish=hp===0;
   const color=finish?'#ff8765':kind==='bonus'?'#ffe27b':kind==='secondary'?'#a8efff':'#fff6e5';
   showNumber('−'+applied,color,Math.cos(dir)*.81,Math.sin(dir)*.82,finish?'finish':kind);
   if(finish){finishWheel(local);return}
+  if(phase<3&&bossPhase()!==phase){breakPlate(phase,previousDrive);return}
   if(Math.ceil(4*before/maxHP)>Math.ceil(4*hp/maxHP))emitChips(Math.cos(dir)*.94,Math.sin(dir)*.94,dir,faceId(),5,2.65);
   if(armoured(before)&&!armoured()){
     for(let i=0;i<6;i++){

@@ -2,7 +2,7 @@
 const TAU=Math.PI*2, gravity=13.5, fixedStep=1/120;
 const looseBodies=[], motes=[];
 function arenaGeometry(w=surface.clientWidth,h=surface.clientHeight){
-  const radius=Math.max(1,Math.min(h*.122,w*.20)), y=h*.41;
+  const radius=Math.max(1,Math.min(h*.137,w*.223)), y=h*.435;
   return {x:w*.5,y,r:radius,height:h,ready:(h*.76-y)/radius,floor:(h*.945-y)/radius,wall:w*.5/radius};
 }
 function pointDistance2(x,y,ax,ay,bx,by){
@@ -131,7 +131,9 @@ function splitWheel(local,omega){
   const tex=document.createElement('canvas');tex.width=tex.height=320;
   const g=tex.getContext('2d'),im=damagedFace(material);
   if(im instanceof HTMLCanvasElement || im?.naturalWidth)g.drawImage(im,0,0,320,320);
-  g.save();g.translate(160,160);drawWheelTrim(g,160);g.restore();
+  g.save();g.translate(160,160);drawWheelTrim(g,160);
+  if(bossAt(s.stage))guardianFace(g,160,wheel(),angle);
+  g.restore();
   // Prefer an accumulated fault near each split. Neighbouring pieces share the
   // same interior seam, so the textured pieces tile the original face at release.
   const edges=Array.from({length:count},(_,i)=>{
@@ -161,13 +163,14 @@ function splitWheel(local,omega){
     const b=body('shard',wx,wy,angle,-omega*wy+Math.cos(dir)*push,omega*wx+Math.sin(dir)*push-1.55,omega+2.6*Math.sin(mid-local+.7),pts,props.mass*(end-a),2.45);
     Object.assign(b,{tex,path,seam,cx,cy,grain:debrisColors[material][0],bounce:props.bounce,landingCue:i===0?material:null});
   }
-  for(const guard of guards){
-    const a=angle+guardAngle(guard,wheelTime),x=Math.cos(a),y=Math.sin(a),h=guard.half;
-    const part=body('guard',x,y,a,x*1.8-omega*y,y*1.8+omega*x-1,omega+2,[[-.06,-h],[.06,-h],[.06,h],[-.06,h]],.48,1.95);
-    part.half=h;
-  }
+  for(const guard of guards)releaseGuard(guard,omega);
   for(const item of stuck)detachWeapon(item,omega,1.44);
   stuck=[];emitChips(0,0,local+angle,material,12,3.1);
+}
+function releaseGuard(guard,omega){
+    const a=angle+guardAngle(guard,wheelTime),x=Math.cos(a),y=Math.sin(a),h=guard.half;
+    const part=body('guard',x,y,a,x*1.8-omega*y,y*1.8+omega*x-1,omega+2,[[-.06,-h],[.06,-h],[.06,h],[-.06,h]],.48,1.95);
+    part.half=h;part.seal=guard.seal;
 }
 function drawLoose(x,y,r){
   ctx.save();ctx.translate(x,y);ctx.scale(r,r);
@@ -180,7 +183,7 @@ function drawLoose(x,y,r){
     ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.globalAlpha=Math.max(0,Math.min(1,(b.life-b.age)/.33));
     if(b.kind==='weapon')drawItem(b.p,0,0,1,0);
     else if(b.kind==='plate'){ctx.translate(-.88,0);drawBand(1,0)}
-    else if(b.kind==='guard'){ctx.translate(-1,0);drawGuard(1,0,b.half)}
+    else if(b.kind==='guard'){ctx.translate(-1,0);drawGuard(1,0,b.half,b.seal)}
     else{
       ctx.translate(-b.cx,-b.cy);ctx.clip(b.path);ctx.drawImage(b.tex,-1,-1,2,2);
       ctx.strokeStyle=b.grain;ctx.lineWidth=.044;ctx.stroke(b.seam);
