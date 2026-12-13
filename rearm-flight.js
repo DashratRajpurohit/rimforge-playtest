@@ -1,13 +1,13 @@
 function readyPose(arena){
-  const feed=readySince<0?0:Math.max(0,1-(wheelTime-readySince)/.122);
+  const feed=readySince<0?0:Math.max(0,1-(wheelTime-readySince)/.05);
   const lift=feed*feed*(3-2*feed);
   return {x:lift*.5,y:arena.ready+lift*(arena.floor-arena.ready)-.09*Math.sin(feed*Math.PI),rot:lift*1.42};
 }
 function makeShot(p,arena){
   const start=readyPose(arena),blade=p.f==='blade';
-  const distance=start.y-1.39;
-  const duration=(blade?.207:.155)*Math.min(1.23,Math.max(1,Math.sqrt(distance/1.65)));
-  return {p,start,duration,age:0,bend:blade?.21:.025,spin:blade?-1.14:.075,arc:true};
+  // Fixed travel times keep the same timing window even on tall phones.
+  const duration=(blade?13:10)*fixedStep;
+  return {p,start,duration,age:0,bend:blade?.068:.012,spin:blade?-.34:.033,arc:true};
 }
 function flightPose(active,age=active.age){
   if(active.redirect){
@@ -19,7 +19,7 @@ function flightPose(active,age=active.age){
   // Constant downward acceleration in screen space. The launch velocity meets the rim on time.
   const fall=.5*gravity*active.duration**2;
   if(active.arc){
-    const sweep=Math.min(1,t/.8), curve=Math.sin(Math.PI*sweep);
+    const sweep=Math.min(1,t/.68), curve=Math.sin(Math.PI*sweep);
     const gentle=typeof s!=='undefined'&&(s.gentle||reducedMotion.matches);
     const tilt=active.spin*curve*curve*(gentle?.19:1);
     return {x:active.start.x*rest**3+active.bend*curve*curve*(gentle?.25:1),
@@ -87,7 +87,7 @@ function stepShot(dt,previousAngle){
     const from=Math.atan2(tip.y,tip.x)-angle,to=openRicochet(from);
     if(to!==null){
       const mid=angle+(from+to)/2;
-      shot.redirect={at:shot.age,duration:.10+Math.min(.11,(to-from)*.075),to,x:pose.x,y:pose.y,rot:pose.rot,cx:2.13*Math.cos(mid),cy:2.13*Math.sin(mid)};
+      shot.redirect={at:shot.age,duration:.055+Math.min(.08,(to-from)*.045),to,x:pose.x,y:pose.y,rot:pose.rot,cx:2.13*Math.cos(mid),cy:2.13*Math.sin(mid)};
       emitChips(tip.x,tip.y,from+angle,'iron',4,1.3);effects('deflect');return;
     }
   }
@@ -130,7 +130,7 @@ function drawFlight(active,x,y,r){
     const blade=active.p.f==='blade';
     const edge=blade?.39:-.34, color=active.hot?'#ff982a':blade?'#ffefb3':'#89f5ff';
     for(let i=0;i<9;i++){
-      const trailAt=k=>flightPose(active,Math.max(active.redirect?.at||0,active.age-k*.008));
+      const trailAt=k=>flightPose(active,Math.max(active.redirect?.at||0,active.age-k*.004));
       const a=trailAt(i+1),b=trailAt(i);
       const u=(9-i)/9;
       for(const [width,stroke,opacity] of [[active.hot?.23:.115,color,.56],[.035,'#fffef2',.94]]){

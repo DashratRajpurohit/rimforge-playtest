@@ -2,8 +2,12 @@
 const TAU=Math.PI*2, gravity=13.5, fixedStep=1/120;
 const looseBodies=[], motes=[];
 function arenaGeometry(w=surface.clientWidth,h=surface.clientHeight){
-  const radius=Math.max(1,Math.min(h*.137,w*.223)), y=h*.435;
-  return {x:w*.5,y,r:radius,height:h,ready:(h*.76-y)/radius,floor:(h*.945-y)/radius,wall:w*.5/radius};
+  const sideHud=h<=670 && w>=h*1.2;
+  const radius=Math.max(1,Math.min(h*(!sideHud&&h<690?.114:.125),w*.223));
+  // Keep the uppermost embedded handle below the centre HUD on shorter screens.
+  const y=sideHud?h*.375:Math.min(h*.422,Math.max(h*.385,Math.min(141,h*.21)+radius*1.86));
+  const launcher=h*(sideHud?.795:h<690?.765:.786);
+  return {x:w*.5,y,r:radius,height:h,ready:(launcher-y)/radius,floor:(h*.945-y)/radius,wall:w*.5/radius};
 }
 function pointDistance2(x,y,ax,ay,bx,by){
   const dx=bx-ax,dy=by-ay;

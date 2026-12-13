@@ -199,6 +199,7 @@ function fire(){
     return;
   }
   if(shot){buffered=true;return}
+  slowFor=0;
   const p=queue.shift();shot=makeShot(p,arena);shot.hot=charged();
   readySince=wheelTime;hud();effects('throw',faceId(),p.f);checkpoint();
 }
@@ -253,7 +254,8 @@ function impact(pose,tip,obstacle){
     const vx=(pose.x-sample.x)/fixedStep-surfaceVX,vy=(pose.y-sample.y)/fixedStep-surfaceVY;
     const nx=side*.34,ny=Math.sqrt(1-nx*nx),normal=Math.min(0,vx*nx+vy*ny);
     const rx=surfaceVX+.61*(vx-normal*nx)-.30*normal*nx,ry=surfaceVY+.61*(vy-normal*ny)-.30*normal*ny;
-    looseWeapon(p,pose.x,pose.y,pose.rot,rx,ry,omega-side*normal*.64);
+    const rebound=Math.min(1,6/Math.max(.01,Math.hypot(rx,ry)));
+    looseWeapon(p,pose.x,pose.y,pose.rot,rx*rebound,ry*rebound,omega-side*normal*.64*rebound);
     emitChips(tip.x,tip.y,contactAngle,'iron',5,1.7);
     contactFx={age:0,local,radius:Math.hypot(tip.x,tip.y),strength:.65,blocked:true};
     caption=obstacle.kind==='guard'?'Rim guard':'Deflected';effects('deflect');
